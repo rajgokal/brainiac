@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brainiac</title>
+  <link rel="alternate" type="application/json" href="feed.json">
+  <meta property="og:title" content="Brainiac">
+  <meta property="og:description" content="Daily reads for builders thinking about humanity's next chapter.">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --border: #222;
+      --text: #e8e8e8;
+      --muted: #888;
+      --accent: #c084fc;
+      --accent-dim: #7c3aed;
+      --tag-bg: #1a1a2e;
+      --tag-text: #a78bfa;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 640px; margin: 0 auto; padding: 2rem 1.25rem; }
+    header { margin-bottom: 3rem; }
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle { color: var(--muted); font-size: 0.9rem; }
+    .volume-header {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .pick {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+    .pick:hover { border-color: var(--accent-dim); }
+    .pick-title a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1.05rem;
+      line-height: 1.4;
+    }
+    .pick-title a:hover { color: var(--accent); }
+    .pick-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.35rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .pick-meta .dot { opacity: 0.4; }
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 100px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-category { background: var(--tag-bg); color: var(--tag-text); }
+    .badge-effort { background: #1a2e1a; color: #86efac; }
+    .badge-mood { background: #2e1a1a; color: #fca5a5; }
+    .pick-reason {
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      color: #bbb;
+      font-style: italic;
+    }
+    .pick-summary {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .tags {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .tag {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      background: var(--tag-bg);
+      color: var(--muted);
+    }
+    .subscribe {
+      margin-top: 3rem;
+      padding: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      text-align: center;
+    }
+    .subscribe h3 { font-size: 0.9rem; margin-bottom: 0.5rem; }
+    .feed-url {
+      font-family: 'SF Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      word-break: break-all;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 4rem 1rem;
+      font-style: italic;
+    }
+    footer {
+      margin-top: 3rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent-dim); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🧠 Brainiac</h1>
+      <p class="subtitle">Daily reads for builders thinking about humanity's next chapter.</p>
+    </header>
+    <main id="feed"></main>
+    <div class="subscribe">
+      <h3>Subscribe</h3>
+      <p class="feed-url">https://rajgokal.github.io/brainiac/feed.json</p>
+      <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted);">Works with NetNewsWire, Feedbin, Feedly, or any JSON Feed reader.</p>
+    </div>
+    <footer>
+      <p>Curated with <a href="https://github.com/NKAlfredBot/weekly-picks">_picks</a> protocol</p>
+    </footer>
+  </div>
+  <script>
+    const effortEmoji = { 'quick-read': '⚡', 'medium-read': '📖', 'deep-dive': '🏔️' };
+
+    async function loadFeed() {
+      const main = document.getElementById('feed');
+      try {
+        const res = await fetch('feed.json');
+        const feed = await res.json();
+        if (!feed.items || feed.items.length === 0) {
+          main.innerHTML = '<div class="empty">First drop coming soon. Check back tomorrow morning.</div>';
+          return;
+        }
+        // Group by volume
+        const volumes = {};
+        feed.items.forEach(item => {
+          const v = item._picks?.volume || 0;
+          if (!volumes[v]) volumes[v] = [];
+          volumes[v].push(item);
+        });
+        const sorted = Object.keys(volumes).sort((a, b) => b - a);
+        let html = '';
+        sorted.forEach(v => {
+          const items = volumes[v].sort((a, b) => (a._picks?.position || 0) - (b._picks?.position || 0));
+          const date = items[0]?.date_published ? new Date(items[0].date_published).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : `Volume ${v}`;
+          html += `<div class="volume-header">${date} · Vol. ${v}</div>`;
+          items.forEach(item => {
+            const p = item._picks || {};
+            const domain = p.source_domain || (item.url ? new URL(item.url).hostname.replace('www.', '') : '');
+            html += `<div class="pick">
+              <div class="pick-title"><a href="${item.url}" target="_blank" rel="noopener">${item.title}</a></div>
+              <div class="pick-meta">
+                <span>${domain}</span>
+                ${p.category ? `<span class="dot">·</span><span class="badge badge-category">${p.category}</span>` : ''}
+                ${p.effort ? `<span class="dot">·</span><span class="badge badge-effort">${effortEmoji[p.effort] || ''} ${p.effort}</span>` : ''}
+                ${p.mood ? `<span class="dot">·</span><span class="badge badge-mood">${p.mood}</span>` : ''}
+                ${item.authors?.[0]?.name ? `<span class="dot">·</span><span>${item.authors[0].name}</span>` : ''}
+              </div>
+              ${p.selection_reason ? `<div class="pick-reason">"${p.selection_reason}"</div>` : ''}
+              ${item.summary ? `<div class="pick-summary">${item.summary}</div>` : ''}
+              ${item.tags?.length ? `<div class="tags">${item.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>` : ''}
+            </div>`;
+          });
+        });
+        main.innerHTML = html;
+      } catch (e) {
+        main.innerHTML = '<div class="empty">Feed loading...</div>';
+      }
+    }
+    loadFeed();
+  </script>
+</body>
+</html>
